@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>戰鬥陀螺 X 採購清單 (2026/04)</title>
+    <style>
+        :root {
+            --bg-color: #121212;
+            --surface-color: #1e1e1e;
+            --text-primary: #ffffff;
+            --text-secondary: #aaaaaa;
+            --accent-color: #4CAF50;
+            --danger-color: #f44336;
+            --border-color: #333333;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-primary);
+            margin: 0;
+            padding: 16px;
+            font-size: 14px;
+        }
+        h1, h2 {
+            font-size: 18px;
+            margin: 0 0 16px 0;
+            padding-bottom: 8px;
+            border-bottom: 1px solid var(--border-color);
+        }
+        .controls {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+        button {
+            background-color: var(--surface-color);
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            padding: 8px 12px;
+            font-size: 14px;
+            cursor: pointer;
+        }
+        button:active {
+            background-color: #333;
+        }
+        .btn-primary {
+            background-color: var(--accent-color);
+            border-color: var(--accent-color);
+            color: #000;
+            font-weight: bold;
+        }
+        .btn-danger {
+            background-color: var(--danger-color);
+            border-color: var(--danger-color);
+            color: #fff;
+            padding: 4px 8px;
+        }
+        .btn-add {
+            background-color: var(--accent-color);
+            color: #000;
+            padding: 4px 8px;
+        }
+        .list-container {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-bottom: 24px;
+        }
+        .list-row {
+            display: flex;
+            align-items: center;
+            background-color: var(--surface-color);
+            padding: 10px;
+            border-radius: 6px;
+            border: 1px solid var(--border-color);
+        }
+        .item-name {
+            flex: 1;
+            font-weight: bold;
+            word-break: break-word;
+            margin-right: 8px;
+            line-height: 1.4;
+        }
+        .item-input {
+            width: 50px;
+            background-color: #000;
+            color: #fff;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            padding: 6px;
+            text-align: center;
+            font-size: 16px;
+            margin-right: 8px;
+        }
+        .item-progress {
+            width: 45px;
+            text-align: center;
+            font-size: 14px;
+            color: var(--text-secondary);
+            margin-right: 8px;
+        }
+        .item-actions {
+            display: flex;
+            gap: 4px;
+        }
+        .location-group {
+            margin-bottom: 16px;
+        }
+        .location-group h3 {
+            font-size: 16px;
+            color: var(--accent-color);
+            margin: 0 0 8px 0;
+        }
+        .location-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+        .location-table th, .location-table td {
+            text-align: left;
+            padding: 8px;
+            border-bottom: 1px solid var(--border-color);
+        }
+        .location-table th {
+            color: var(--text-secondary);
+            font-weight: normal;
+        }
+        .location-table a {
+            color: #64b5f6;
+            text-decoration: none;
+        }
+        .location-table a:visited {
+            color: #64b5f6;
+        }
+        /* Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background-color: rgba(0,0,0,0.8);
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+        .modal-content {
+            background-color: var(--surface-color);
+            padding: 20px;
+            border-radius: 8px;
+            width: 90%;
+            max-width: 350px;
+        }
+        .modal input {
+            width: 100%;
+            box-sizing: border-box;
+            background-color: #000;
+            color: #fff;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            padding: 10px;
+            margin-bottom: 12px;
+            font-size: 16px;
+        }
+        .modal-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>戰鬥陀螺 X 採購清單</h1>
+    <div class="controls">
+        <button onclick="exportData()">匯出紀錄檔 (.json)</button>
+        <button onclick="document.getElementById('fileInput').click()">匯入紀錄檔</button>
+        <input type="file" id="fileInput" accept=".json" style="display: none" onchange="importData(event)">
+    </div>
+
+    <div class="list-container" id="listContainer"></div>
+
+    <h2>採購地點指引</h2>
+    <div id="locationContainer"></div>
+
+    <div class="modal" id="addModal">
+        <div class="modal-content">
+            <h3 style="margin-top:0;">新增採購項目</h3>
+            <input type="text" id="addName" placeholder="商品名稱代碼 (例: UX-99 新品)">
+            <input type="number" id="addTarget" placeholder="目標購買數量 (999=無限買)">
+            <input type="hidden" id="addInsertIndex">
+            <div class="modal-actions">
+                <button onclick="closeModal()">取消</button>
+                <button class="btn-primary" onclick="confirmAdd()">確認新增</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const STORAGE_KEY = 'beyblade_shopping_list_v5';
+
+        // 內部目標值 -1 視同無限大 (∞)
+        const defaultItems = [
+            { id: "item_1", name: "BX-00 黑龍騎士", target: -1, purchased: 0 },
+            { id: "item_2", name: "BX-09 戰鬥通行證", target: 1, purchased: 0 },
+            { id: "item_3", name: "BX-14 隨機強化組Vol.01", target: 10, purchased: 0 },
+            { id: "item_4", name: "BX-23 鳳凰飛翼", target: 8, purchased: 0 },
+            { id: "item_5", name: "BX-29 / BX-30 發射器配件", target: 1, purchased: 0 },
+            { id: "item_6", name: "BX-31 隨機強化組Vol.03", target: 10, purchased: 0 },
+            { id: "item_7", name: "BX-34 蒼穹龍騎士", target: 2, purchased: 0 },
+            { id: "item_8", name: "BX-35 隨機強化組Vol.04", target: 20, purchased: 0 },
+            { id: "item_9", name: "BX-41 / BX-42 發射器配件", target: 1, purchased: 0 },
+            { id: "item_10", name: "BXG-43 魔導至尊", target: 1, purchased: 0 },
+            { id: "item_11", name: "BX-46 隨機強化組", target: 2, purchased: 0 },
+            { id: "item_12", name: "BX-48 隨機強化組", target: 15, purchased: 0 },
+            { id: "item_13", name: "UX-00 空力天馬", target: -1, purchased: 0 },
+            { id: "item_14", name: "UX-01 蒼龍爆刃", target: 2, purchased: 0 },
+            { id: "item_15", name: "UX-02 惡魔重錘", target: 3, purchased: 0 },
+            { id: "item_16", name: "UX-03 魔導神杖", target: 30, purchased: 0 },
+            { id: "item_17", name: "UX-05 隨機強化組 忍者闇影", target: -1, purchased: 0 },
+            { id: "item_18", name: "UX-08 霜輝銀狼", target: 2, purchased: 0 },
+            { id: "item_19", name: "UX-11 衝擊龍神", target: 2, purchased: 0 },
+            { id: "item_20", name: "UX-12 隨機強化組 幽靈元魂", target: 3, purchased: 0 },
+            { id: "item_21", name: "UX-15 鮫鯊鋒鰭改造組", target: 12, purchased: 0 },
+            { id: "item_22", name: "UX-17 隕星龍騎士", target: 1, purchased: 0 },
+            { id: "item_23", name: "CX-00 天馬爆擊", target: -1, purchased: 0 },
+            { id: "item_24", name: "CX-02 魔導至尊", target: 2, purchased: 0 },
+            { id: "item_25", name: "CX-05 隨機強化組 惡魔獵魂", target: 3, purchased: 0 },
+            { id: "item_26", name: "CX-07 天馬爆擊", target: 2, purchased: 0 },
+            { id: "item_27", name: "CX-08 隨機強化組 魔犬烈焰", target: 20, purchased: 0 },
+            { id: "item_28", name: "CX-11 帝王威能", target: 2, purchased: 0 }
+        ];
+
+        const locations = [
+            {
+                region: "福岡博多",
+                shops: [
+                    { area: "博多口", name: "駿河屋 博多丸井店", floor: "6F", detail: "博多丸井 (KITTE)", search: "駿河屋 博多丸井店" },
+                    { area: "博多口", name: "らしんばん 博多丸井店", floor: "7F", detail: "博多丸井 (KITTE)", search: "らしんばん 博多丸井店" },
+                    { area: "博多筑紫口", name: "友都八喜 博多", floor: "2F/3F", detail: "友都八喜多媒體", search: "Yodobashi Hakata" },
+                    { area: "博多站前", name: "Dragoon Hakata", floor: "4F", detail: "博多駅前一丁目", search: "Dragoon Hakata" }
+                ]
+            },
+            {
+                region: "福岡天神",
+                shops: [
+                    { area: "天神", name: "Bic Camera 天神 2 號館", floor: "6F/7F", detail: "Bic Camera", search: "Bic Camera 天神 2號館" },
+                    { area: "天神新天町", name: "Yellow Submarine", floor: "3F", detail: "Magiccers 天神店", search: "Yellow Submarine Magiccers 天神店" },
+                    { area: "天神新天町", name: "駿河屋 天神新天町店", floor: "1-2F", detail: "卡牌館", search: "駿河屋 天神新天町店" },
+                    { area: "天神大名", name: "Mandarake 福岡店", floor: "1-2F", detail: "まんだらけ", search: "Mandarake Fukuoka" },
+                    { area: "天神北", name: "BOOKOFF Mina 天神", floor: "7F", detail: "Super Bazaar", search: "BOOKOFF SUPER BAZAAR Mina Tenjin" }
+                ]
+            },
+            {
+                region: "釜山市",
+                shops: [
+                    { area: "西面", name: "Lotte Mart Zettaplex", floor: "3F", detail: "Toys\"R\"Us", search: "Lotte Mart Zettaplex Seomyeon" },
+                    { area: "西面", name: "ANIPLUS / J-Goods", floor: "9F", detail: "三井大廈 (Samjung)", search: "ANIPLUS Seomyeon" },
+                    { area: "Centum City", name: "Homeplus Centum City", floor: "2F", detail: "玩具區", search: "Homeplus Centum City" },
+                    { area: "Centum City", name: "新世界百貨 釜山店", floor: "6F", detail: "兒童/內衣", search: "Shinsegae Centum City" },
+                    { area: "南浦洞", name: "Lotte Mart 光復店", floor: "4F", detail: "Toys\"R\"Us", search: "Lotte Mart Gwangbok" }
+                ]
+            },
+            {
+                region: "大邱",
+                shops: [
+                    { area: "東大邱站", name: "新世界百貨 大邱店", floor: "7F", detail: "Toy Kingdom (兒童館)", search: "Shinsegae Daegu" },
+                    { area: "七星市場", name: "雨一玩具 (Uil Toy)", floor: "1F", detail: "玩具街批發", search: "우일완구" },
+                    { area: "東城路商圈", name: "Gundam Base 大邱店", floor: "1-2F", detail: "萬代官方", search: "The Gundam Base Daegu" }
+                ]
+            }
+        ];
+
+        let shoppingList = [];
+
+        function init() {
+            const stored = localStorage.getItem(STORAGE_KEY);
+            if (stored) {
+                try {
+                    const parsed = JSON.parse(stored);
+                    shoppingList = parsed.map(item => ({
+                        ...item,
+                        // 相容舊版本資料，若為 null 則轉換為新的 -1 (無限)
+                        target: (item.target === null || item.target === Infinity) ? -1 : item.target 
+                    }));
+                } catch (e) {
+                    shoppingList = JSON.parse(JSON.stringify(defaultItems));
+                }
+            } else {
+                shoppingList = JSON.parse(JSON.stringify(defaultItems));
+            }
+            renderList();
+            renderLocations();
+        }
+
+        function saveData() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(shoppingList));
+        }
+
+        function renderList() {
+            const container = document.getElementById('listContainer');
+            container.innerHTML = '';
+
+            shoppingList.forEach((item, index) => {
+                const targetStr = item.target === -1 ? '∞' : item.target;
+                
+                const row = document.createElement('div');
+                row.className = 'list-row';
+                row.innerHTML = `
+                    <div class="item-name">${item.name}</div>
+                    <input class="item-input" type="number" min="0" value="${item.purchased}" onchange="updatePurchased('${item.id}', this.value)">
+                    <div class="item-progress" id="prog_${item.id}">${item.purchased}/${targetStr}</div>
+                    <div class="item-actions">
+                        <button class="btn-add" onclick="openAddModal(${index})">+</button>
+                        <button class="btn-danger" onclick="deleteItem('${item.id}')">-</button>
+                    </div>
+                `;
+                container.appendChild(row);
+            });
+        }
+
+        function updatePurchased(id, val) {
+            const num = parseInt(val, 10) || 0;
+            const item = shoppingList.find(i => i.id === id);
+            if (item) {
+                item.purchased = num;
+                const targetStr = item.target === -1 ? '∞' : item.target;
+                document.getElementById(`prog_${id}`).innerText = `${item.purchased}/${targetStr}`;
+                saveData();
+            }
+        }
+
+        function deleteItem(id) {
+            if(confirm('確認刪除此採購項目？')) {
+                shoppingList = shoppingList.filter(i => i.id !== id);
+                saveData();
+                renderList();
+            }
+        }
+
+        function openAddModal(index) {
+            document.getElementById('addName').value = '';
+            document.getElementById('addTarget').value = '';
+            document.getElementById('addInsertIndex').value = index + 1;
+            document.getElementById('addModal').style.display = 'flex';
+        }
+
+        function closeModal() {
+            document.getElementById('addModal').style.display = 'none';
+        }
+
+        function confirmAdd() {
+            const name = document.getElementById('addName').value.trim();
+            const targetRaw = document.getElementById('addTarget').value;
+            const index = parseInt(document.getElementById('addInsertIndex').value, 10);
+
+            if (!name) {
+                alert('請輸入商品名稱');
+                return;
+            }
+
+            let target = parseInt(targetRaw, 10);
+            if (isNaN(target) || target <= 0) target = 1;
+            if (target === 999) target = -1;
+
+            const newItem = {
+                id: 'item_' + Date.now(),
+                name: name,
+                target: target,
+                purchased: 0
+            };
+
+            shoppingList.splice(index, 0, newItem);
+            saveData();
+            renderList();
+            closeModal();
+        }
+
+        function renderLocations() {
+            const container = document.getElementById('locationContainer');
+            let html = '';
+            locations.forEach(loc => {
+                html += `<div class="location-group"><h3>${loc.region}</h3><table class="location-table">`;
+                html += `<tr><th>地點</th><th>店鋪導航</th><th>樓層</th><th>細節</th></tr>`;
+                loc.shops.forEach(shop => {
+                    const mapUrl = `https://www.google.com/maps/search/?api=1&query=$${encodeURIComponent(shop.search)}`;
+                    html += `<tr>
+                        <td>${shop.area}</td>
+                        <td><a href="${mapUrl}" target="_blank">${shop.name}</a></td>
+                        <td>${shop.floor}</td>
+                        <td>${shop.detail}</td>
+                    </tr>`;
+                });
+                html += `</table></div>`;
+            });
+            container.innerHTML = html;
+        }
+
+        function exportData() {
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(shoppingList));
+            const downloadAnchorNode = document.createElement('a');
+            downloadAnchorNode.setAttribute("href", dataStr);
+            downloadAnchorNode.setAttribute("download", "beyblade_shopping_backup.json");
+            document.body.appendChild(downloadAnchorNode);
+            downloadAnchorNode.click();
+            downloadAnchorNode.remove();
+        }
+
+        function importData(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (Array.isArray(parsed)) {
+                        shoppingList = parsed.map(item => ({
+                            ...item,
+                            target: (item.target === null || item.target === Infinity) ? -1 : item.target
+                        }));
+                        saveData();
+                        renderList();
+                        alert('紀錄載入成功');
+                    }
+                } catch (err) {
+                    alert('紀錄檔解析失敗');
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = ''; 
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
